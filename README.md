@@ -36,7 +36,7 @@ Dùng [OpenNext for Cloudflare](https://opennext.js.org/cloudflare) (đã cấu 
 ```bash
 npx wrangler login                          # hoặc đặt CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID
 npx wrangler secret put ANTHROPIC_API_KEY   # key cho phần AI
-npm run deploy                              # build + deploy → https://store-asset-studio.<subdomain>.workers.dev
+npm run deploy                              # build + deploy → https://gen-app-review.<subdomain>.workers.dev
 ```
 Xem thử bằng runtime Workers trên máy: `npm run preview`.
 Hoặc nối repo GitHub trong Cloudflare dashboard (Workers & Pages → Create → Import a repository) với build command `npx opennextjs-cloudflare build` và deploy command `npx opennextjs-cloudflare deploy`.
