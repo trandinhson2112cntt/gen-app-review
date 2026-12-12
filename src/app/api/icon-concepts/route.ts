@@ -1,7 +1,6 @@
 import { z } from "zod";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { AppProfileSchema } from "@/lib/profile";
-import { MODEL, clientFor, errorResponse } from "@/lib/claude";
+import { aiConfigFrom, errorResponse, generateStructured } from "@/lib/ai";
 
 export const maxDuration = 300;
 
@@ -38,29 +37,20 @@ export async function POST(req: Request) {
     const parsed = AppProfileSchema.safeParse(body.profile);
     if (!parsed.success) return Response.json({ error: "app-profile.json không hợp lệ" }, { status: 400 });
     const p = parsed.data;
-    const client = clientFor(req);
-    const res = await client.beta.messages.parse({
-      model: MODEL,
-      max_tokens: 32000,
+    const cfg = aiConfigFrom(req);
+    const out = await generateStructured(cfg, {
       system: SYSTEM,
-      messages: [
-        {
-          role: "user",
-          content: `App: ${p.app.name} — ${p.app.oneLiner}
+      user: `App: ${p.app.name} — ${p.app.oneLiner}
 Category: ${p.app.category.ios || p.app.category.android}
 Brand colors: primary ${p.brand.primaryColor}, secondary ${p.brand.secondaryColor}${p.brand.accentColor ? ", accent " + p.brand.accentColor : ""}
 Style: ${p.brand.style}
 Logo idea: ${p.brand.logoDescription}
 Key features: ${p.features.map((f) => f.title).join(", ")}`,
-        },
-      ],
-      output_config: { effort: "medium", format: betaZodOutputFormat(ConceptsSchema) },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      schema: ConceptsSchema,
+      name: "icon_concepts",
+      maxTokens: 32000,
     });
-    if (res.stop_reason === "refusal") return Response.json({ error: "Claude từ chối yêu cầu này." }, { status: 422 });
-    if (!res.parsed_output) return Response.json({ error: "Claude không trả về JSON hợp lệ, hãy thử lại." }, { status: 502 });
-    const concepts = res.parsed_output.concepts
+    const concepts = out.concepts
       .map((c) => ({ ...c, foregroundSvg: sanitize(c.foregroundSvg) }))
       .filter((c): c is typeof c & { foregroundSvg: string } => !!c.foregroundSvg);
     return Response.json({ concepts });

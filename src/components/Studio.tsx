@@ -8,6 +8,8 @@ import { canvasToJpeg, fileToDataUrl, loadImage, svgToDataUrl } from "@/lib/enco
 import { renderScreenshot, isTabletShot, LAYOUTS, type ShotStyle } from "@/lib/render";
 import { buildIconSet, type IconBuildResult, type IconStyle } from "@/lib/icon";
 import type { Listing } from "@/app/api/listing/route";
+import { AiSettings, aiHeaders, useAiSettings } from "./AiSettings";
+import { PROVIDERS } from "@/lib/ai-providers";
 
 interface Shot {
   id: string;
@@ -105,7 +107,7 @@ function Field({ label, value, max, onChange, rows = 1 }: { label: string; value
 }
 
 export default function Studio() {
-  const [apiKey, setApiKey] = useState("");
+  const [ai, setAi] = useAiSettings();
   const [profile, setProfile] = useState<AppProfile | null>(null);
   const [profileText, setProfileText] = useState("");
   const [profileErr, setProfileErr] = useState<string | null>(null);
@@ -146,11 +148,8 @@ export default function Studio() {
   const [listing, setListing] = useState<Listing | null>(null);
   const [listingErr, setListingErr] = useState<string | null>(null);
 
-  const headers = useMemo(() => {
-    const h: Record<string, string> = { "content-type": "application/json" };
-    if (apiKey.trim()) h["x-anthropic-key"] = apiKey.trim();
-    return h;
-  }, [apiKey]);
+  const headers = useMemo(() => aiHeaders(ai), [ai]);
+  const aiName = PROVIDERS[ai.provider].label;
 
   const applyProfile = useCallback((p: AppProfile) => {
     setProfile(p);
@@ -324,7 +323,7 @@ export default function Studio() {
 
   async function genConcepts() {
     if (!profile) return;
-    setBusy("Claude đang thiết kế icon…");
+    setBusy(`${aiName} đang thiết kế icon…`);
     setConceptErr(null);
     try {
       const res = await fetch("/api/icon-concepts", { method: "POST", headers, body: JSON.stringify({ profile }) });
@@ -353,7 +352,7 @@ export default function Studio() {
   // listing
   async function genListing() {
     if (!profile) return;
-    setBusy("Claude đang viết nội dung listing…");
+    setBusy(`${aiName} đang viết nội dung listing…`);
     setListingErr(null);
     try {
       const res = await fetch("/api/listing", { method: "POST", headers, body: JSON.stringify({ profile, language: lang }) });
@@ -455,17 +454,7 @@ Checklist trước khi submit:
         <p className="text-zinc-600 dark:text-zinc-400">
           Chuẩn bị trọn bộ screenshot, icon và nội dung listing cho App Store & Google Play — đúng kích thước, đúng giới hạn ký tự.
         </p>
-        <details className="text-sm">
-          <summary className="cursor-pointer text-zinc-500">Cài đặt Claude API key (nếu server chưa có ANTHROPIC_API_KEY)</summary>
-          <input
-            type="password"
-            className="input mt-2 max-w-md"
-            placeholder="sk-ant-…"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-          />
-          <p className="mt-1 text-xs text-zinc-500">Key chỉ gửi kèm request tới server của bạn, không lưu lại.</p>
-        </details>
+        <AiSettings value={ai} onChange={setAi} />
       </header>
 
       {busy && (
@@ -760,7 +749,7 @@ Checklist trước khi submit:
             {conceptErr && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{conceptErr}</p>}
             {concepts.length > 0 && (
               <div>
-                <div className="mb-2 text-sm font-medium">Ý tưởng từ Claude — bấm để dùng</div>
+                <div className="mb-2 text-sm font-medium">Ý tưởng từ AI — bấm để dùng</div>
                 <div className="grid grid-cols-3 gap-3">
                   {concepts.map((c, i) => (
                     <button key={i} onClick={() => pickConcept(c)} className="rounded-lg border p-2 text-left text-xs hover:ring-2 hover:ring-indigo-500">
@@ -810,7 +799,7 @@ Checklist trước khi submit:
         </div>
       </Section>
 
-      <Section n={5} title="Gợi ý nội dung listing bằng Claude" desc="Tiêu đề, subtitle / short description, mô tả đầy đủ, keywords iOS — tự kiểm tra giới hạn ký tự của từng store.">
+      <Section n={5} title="Gợi ý nội dung listing bằng AI" desc="Tiêu đề, subtitle / short description, mô tả đầy đủ, keywords iOS — tự kiểm tra giới hạn ký tự của từng store.">
         <div className="flex flex-wrap items-center gap-2">
           <select className="input w-auto" value={lang} onChange={(e) => setLang(e.target.value)}>
             {LANGS.map(([v, l]) => (

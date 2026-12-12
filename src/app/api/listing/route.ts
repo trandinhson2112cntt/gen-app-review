@@ -1,9 +1,7 @@
 import { z } from "zod";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import type Anthropic from "@anthropic-ai/sdk";
 import { AppProfileSchema } from "@/lib/profile";
 import { LIMITS } from "@/lib/specs";
-import { MODEL, clientFor, errorResponse } from "@/lib/claude";
+import { aiConfigFrom, errorResponse, generateStructured } from "@/lib/ai";
 
 export const maxDuration = 300;
 
@@ -68,42 +66,17 @@ export async function POST(req: Request) {
       return Response.json({ error: "app-profile.json không hợp lệ: " + parsed.error.issues.map((i) => i.path.join(".") + " " + i.message).join("; ") }, { status: 400 });
     }
     const language: string = typeof body.language === "string" && body.language ? body.language : parsed.data.app.defaultLocale;
-    const client = clientFor(req);
-
-    const messages: Anthropic.Beta.BetaMessageParam[] = [
-      {
-        role: "user",
-        content: `Listing language: ${language}\n\nApp profile JSON:\n${JSON.stringify(parsed.data, null, 2)}`,
-      },
-    ];
-
+    const cfg = aiConfigFrom(req);
+    const base = `Listing language: ${language}\n\nApp profile JSON:\n${JSON.stringify(parsed.data, null, 2)}`;
+    let user = base;
     let result: Listing | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await client.beta.messages.parse({
-        model: MODEL,
-        max_tokens: 16000,
-        system: SYSTEM,
-        messages,
-        output_config: { effort: "medium", format: betaZodOutputFormat(ListingSchema) },
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-      });
-      if (res.stop_reason === "refusal") {
-        return Response.json({ error: "Claude từ chối yêu cầu này." }, { status: 422 });
-      }
-      if (!res.parsed_output) {
-        return Response.json({ error: "Claude không trả về JSON hợp lệ, hãy thử lại." }, { status: 502 });
-      }
-      result = res.parsed_output;
+      result = await generateStructured(cfg, { system: SYSTEM, user, schema: ListingSchema, name: "store_listing" });
       const v = violations(result);
       if (v.length === 0) break;
-      messages.push({ role: "assistant", content: res.content });
-      messages.push({
-        role: "user",
-        content: `Some fields break the store limits:\n- ${v.join("\n- ")}\nReturn the full corrected JSON. Shorten only what is needed.`,
-      });
+      user = `${base}\n\nYour previous answer:\n${JSON.stringify(result)}\n\nSome fields break the store limits:\n- ${v.join("\n- ")}\nReturn the full corrected JSON. Shorten only what is needed.`;
     }
-    return Response.json({ listing: result, violations: result ? violations(result) : [], model: MODEL });
+    return Response.json({ listing: result, violations: result ? violations(result) : [], provider: cfg.provider, model: cfg.model });
   } catch (e) {
     return errorResponse(e);
   }

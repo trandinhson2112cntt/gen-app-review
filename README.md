@@ -13,19 +13,22 @@ Web app giúp dev chưa có kinh nghiệm chuẩn bị trọn bộ tài nguyên 
    - Apple 1024×1024 PNG RGB (không alpha, không bo góc) + `AppIcon.appiconset` cho Xcode
    - Play Store 512×512 PNG 32-bit (≤1MB) + feature graphic 1024×500
    - Android adaptive icon (foreground/background/monochrome, mdpi→xxxhdpi, logo trong vùng an toàn 66dp) + legacy `ic_launcher` / `ic_launcher_round`
-5. **Listing text bằng Claude** (`claude-opus-5-5`): App name/subtitle/promotional text/description/keywords (iOS, 100 ký tự) và title/short/full description (Play). Server tự kiểm tra giới hạn ký tự và nhờ Claude sửa nếu vượt.
+5. **Listing text bằng AI của chính user** (Claude hoặc OpenAI): App name/subtitle/promotional text/description/keywords (iOS, 100 ký tự) và title/short/full description (Play). Server tự kiểm tra giới hạn ký tự và nhờ Claude sửa nếu vượt.
 6. Tải **Store Kit .zip** gồm tất cả + README hướng dẫn upload.
 
 Mọi xử lý ảnh chạy trong trình duyệt (canvas); chỉ phần AI gọi server.
 
+## AI: dùng API key của chính user (BYOK)
+- Ở mục **"AI của bạn"**, user chọn **Claude (Anthropic)** hoặc **OpenAI (GPT / Codex)**, dán API key và chọn model (mặc định `claude-opus-5-5` / `gpt-6.2-astra`, có thể gõ tên model khác).
+- Key lưu trong `localStorage` của trình duyệt (bỏ tick "Nhớ key" để không lưu), được gửi kèm header `x-ai-key` cho từng request tới API route của app, rồi app gọi nhà cung cấp. Server không lưu, không log key.
+- Cursor không có API key công khai cho app bên thứ ba; gói thuê bao ChatGPT / Claude.ai cũng không kèm API key. User cần key API từ console.anthropic.com hoặc platform.openai.com.
+- Tuỳ chọn: chủ server có thể đặt `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` làm key dự phòng khi user không nhập key.
+
 ## Chạy local
 ```bash
 npm install
-echo "ANTHROPIC_API_KEY=sk-ant-..." > .env.local   # hoặc: ant auth login
-npm run dev   # http://localhost:3000
+npm run dev   # http://localhost:3000 — nhập key trong giao diện
 ```
-Không có key thì phần ảnh/icon vẫn dùng được; phần AI có thể nhập key ở mục "Cài đặt" trên giao diện (chỉ dùng cho request đó, không lưu).
-Đổi model: biến môi trường `CLAUDE_MODEL`.
 
 ## Nguồn spec
 - Apple: https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications
@@ -35,7 +38,7 @@ Không có key thì phần ảnh/icon vẫn dùng được; phần AI có thể 
 Dùng [OpenNext for Cloudflare](https://opennext.js.org/cloudflare) (đã cấu hình sẵn `wrangler.jsonc`, `open-next.config.ts`).
 ```bash
 npx wrangler login                          # hoặc đặt CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID
-npx wrangler secret put ANTHROPIC_API_KEY   # key cho phần AI
+npx wrangler secret put ANTHROPIC_API_KEY   # (tuỳ chọn) key dự phòng khi user không nhập key
 npm run deploy                              # build + deploy → https://gen-app-review.<subdomain>.workers.dev
 ```
 Xem thử bằng runtime Workers trên máy: `npm run preview`.
