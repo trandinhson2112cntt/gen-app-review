@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // cacheComponents is off: its timers hang on the Cloudflare Workers runtime.
+  cacheComponents: false,
   turbopack: {
     rules: {
       "*.css": {
